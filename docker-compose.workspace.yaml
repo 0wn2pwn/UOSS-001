@@ -1,0 +1,83 @@
+version: "3"
+
+# @INFO: Other API Services should be written here
+services:
+  # Nginx
+  nginx:
+    container_name: nginx-workspace
+    build:
+      dockerfile: ./config/nginx/Dockerfile.dev
+    ports:
+      - '10443:10443'
+    restart: on-failure
+    networks:
+      - gateway
+    depends_on:
+      - client-app
+      - api-core
+  # Postgres
+  postgres:
+    container_name: postgres
+    image: postgres:latest
+    ports:
+      - '5432:5432'
+    volumes:
+      - /tmp/data/postgres:/data/postgres
+    env_file:
+      - ./config/env/.env.host
+    networks:
+      - gateway
+      - database_pg
+  # PgAdmin
+  pgadmin:
+    container_name: pgadmin
+    image: dpage/pgadmin4
+    ports:
+      - '8080:80'
+    volumes:
+      - /tmp/data/pgadmin:/root/.pgadmin
+    env_file:
+      - ./config/env/.env.host
+    networks:
+      - gateway
+      - database_pg
+    depends_on:
+      - postgres
+  api-core:
+    container_name: api-core
+    ports:
+      - '3333:3333'
+    build:
+      dockerfile: ./apps/api-core/Dockerfile.dev
+    extends:
+      file: docker-compose.base.yaml
+      service: nx-base
+    restart: on-failure
+    volumes:
+      - ./apps/api-core/:/usr/src/root/apps/api-core
+    networks:
+      - gateway
+      - database_pg
+    depends_on:
+      - postgres
+  # Client-App: React App
+  client-app:
+    container_name: client-app
+    ports:
+      - '4200:4200'
+    build:
+      dockerfile: ./apps/client-app/Dockerfile.dev
+    extends:
+      file: docker-compose.base.yaml
+      service: nx-base
+    restart: on-failure
+    volumes:
+      - ./apps/client-app/:/usr/src/root/apps/client-app
+    networks:
+      - gateway
+    depends_on:
+      - api-core
+networks:
+  gateway: {}
+  database_pg: {}
+
